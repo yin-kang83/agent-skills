@@ -43,6 +43,8 @@ python scripts/check_records.py records.jsonl --json report.json
 - `violation_codes`：各类违规计数；
 - `clean`：是否全部通过。
 
+退出码：`0` 无违规；`1` 有违规；`2` 记录文件无法解析（stderr 给出文件名、行号与原因，不抛裸 traceback）。
+
 ## 六条检查
 
 | 编号 | 检查 |
@@ -57,7 +59,8 @@ python scripts/check_records.py records.jsonl --json report.json
 ## 失败怎么处理
 
 - `FileNotFoundError`：检查路径，不要伪造记录；
-- `JSONDecodeError`：报告行号，不要静默跳过；
+- `JSONDecodeError`：报告行号，不要静默跳过——检查器会把
+  `<文件>:<行号>: JSON 解析失败（第 N 行、第 M 列）：<原因>` 打到 stderr 并以退出码 `2` 结束；
 - `clean=false`：当数据质量问题处理，不要当模型行为结论；
 - 技能与工具冲突：以 `llm-api-contract` 工具为准，并记录版本。
 

@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Self-contained API contract checker for the api-contract-check skill."""
+"""Self-contained API contract checker for the api-contract-check skill.
+
+Exit codes: 0 = no violations; 1 = violations found; 2 = the record file cannot be
+parsed — the reason (with file:line) is printed to stderr, never a bare traceback.
+"""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +18,10 @@ def check_record(r: dict) -> list[dict]:
     def bad(code: str, msg: str) -> None:
         out.append({"code": code, "message": msg})
 
-    text_chars = int(r.get("visible_text_chars") or 0)
+    try:
+        text_chars = int(r.get("visible_text_chars") or 0)
+    except (TypeError, ValueError):
+        text_chars = 0
     if r.get("terminal_event") is True and not r.get("terminal_event_type"):
         bad("C1_TERMINAL_TYPE_MISSING", "terminal_event=true but terminal_event_type is empty")
     if r.get("terminal_event") is not True and not r.get("failure_reason"):
@@ -38,13 +45,47 @@ def check_record(r: dict) -> list[dict]:
     return out
 
 
+class RecordFormatError(Exception):
+    """记录文件格式错误：消息里带文件名、行号和出错原因。"""
+
+
+def load_records(path: Path) -> list[dict]:
+    """逐行解析 JSONL 记录。
+
+    坏行既不静默跳过，也不抛裸 traceback：抛 RecordFormatError，
+    消息形如 "<path>:<行号>: JSON 解析失败：<原因>"。
+    """
+    records: list[dict] = []
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        text = raw.strip()
+        if not text or text.startswith("#"):
+            continue
+        try:
+            obj = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RecordFormatError(
+                f"{path}:{lineno}: JSON 解析失败（第 {exc.lineno} 行、第 {exc.colno} 列）：{exc.msg}"
+            ) from None
+        if not isinstance(obj, dict):
+            raise RecordFormatError(
+                f"{path}:{lineno}: 每行必须是一个 JSON 对象，实际是 {type(obj).__name__}")
+        records.append(obj)
+    return records
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("path", type=Path)
     ap.add_argument("--json", type=Path, default=None)
     args = ap.parse_args()
-    lines = [x for x in args.path.read_text(encoding="utf-8").splitlines() if x.strip() and not x.lstrip().startswith("#")]
-    records = [json.loads(x) for x in lines]
+    try:
+        records = load_records(args.path)
+    except FileNotFoundError:
+        print(f"文件不存在：{args.path}", file=sys.stderr)
+        return 2
+    except RecordFormatError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     violations = []
     codes: dict[str, int] = {}
     for r in records:
