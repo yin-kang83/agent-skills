@@ -43,6 +43,8 @@ See `references/record-schema.md` for the full schema.
    ```bash
    python scripts/check_records.py records.jsonl --json report.json
    ```
+   Exit codes: `0` no violations, `1` violations found, `2` the record file could not be
+   parsed (stderr carries `file:line` and the reason — never a bare traceback).
 3. If `clean=false`, inspect each violation code (C1–C6) before drawing conclusions.
 4. Separate:
    - **record-level violations** (fields missing/inconsistent);
@@ -52,7 +54,8 @@ See `references/record-schema.md` for the full schema.
 ## Failure handling
 
 - `FileNotFoundError`: check the path; do not synthesize records.
-- `JSONDecodeError`: report the line number; do not skip silently.
+- `JSONDecodeError`: report the line number; do not skip silently. The checker prints
+  `<file>:<line>: JSON 解析失败（第 N 行、第 M 列）：<reason>` to stderr and exits `2`.
 - `clean=false`: treat as data-quality finding, not as model behavior.
 - If tool and skill disagree, the tool (`llm-api-contract`) is authoritative; record the version.
 

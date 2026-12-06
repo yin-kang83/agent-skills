@@ -59,7 +59,9 @@
 ### 6) 结构化（structure）
 
 - 条目 schema（示例）：`{id, title, source_type, authority(official|third_party|unverified), domain, content, locator, retrieved_at, hash, usage}`；
-- 标签 schema：`{source, topic_tags, topic_tag_counts, difficulty_signals, method, reliability}`；
+- 标签 schema：`{source, evidence, topic_tags, topic_tag_counts, difficulty_signals, method, reliability}`；
+  `evidence` 是回指锚点（命中的原文关键词）——入库前核验会拿它回到来源原文里逐字核对，
+  核对不上即判 `source 不可回指`、禁止入库（门禁不接受"自称来自 source"的标签）；
 - 纪律：原文不进交付物；自动标签统一标 `待核验`，第三方标 `third_party_unverified`。
 
 ### 7) 入库前核验（pre-ingest verify，第二道门禁）
@@ -121,6 +123,12 @@ python skills/material-to-metakb/scripts/extract_tags.py \
   --text skills/material-to-metakb/examples/sample_exam_text.txt \
   --topics skills/material-to-metakb/examples/topics.json \
   --out /tmp/material-tags
+
+# 只跑第二道门禁：核验已有的 tags.jsonl（不重新抽取标签）
+python skills/material-to-metakb/scripts/extract_tags.py \
+  --text skills/material-to-metakb/examples/sample_exam_text.txt \
+  --out /tmp/material-tags \
+  --verify-tags /tmp/material-tags/tags.jsonl
 
 # 离线测试
 python -m pytest -q skills/material-to-metakb/tests
